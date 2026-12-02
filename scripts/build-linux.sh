@@ -49,8 +49,14 @@ cmake --build "$SRC/build-linux" -j"$(nproc)" --target whisper-cli
 mkdir -p "$OUT"
 B="$SRC/build-linux/bin"
 cp -a "$B"/whisper-cli "$OUT"/
-# librerías con el mismo nombre que el paquete actual (sin duplicados por enlaces)
-cp -L "$B"/libwhisper.so.1 "$B"/libggml.so.0 "$B"/libggml-base.so.0 "$B"/libggml-cpu-*.so "$OUT"/
+# librerías con el nombre que busca whisper-cli (su SONAME, sin duplicados por enlaces).
+# El número cambia con la versión de ggml/whisper (ggml 1.x ya no es .so.0), así que se lee del archivo.
+for L in libwhisper libggml libggml-base; do
+  SONAME=$("$OBJDUMP" -p "$B/$L.so" | awk '$1 == "SONAME" {print $2}')
+  [ -n "$SONAME" ] || { echo "ERROR: $L.so sin SONAME"; exit 1; }
+  cp -L "$B/$L.so" "$OUT/$SONAME"
+done
+cp -L "$B"/libggml-cpu-*.so "$OUT"/
 [ -z "${VULKAN_PREFIX:-}" ] || cp -L "$B"/libggml-vulkan.so "$OUT"/
 cp "$OUT"/whisper-cli "$OUT"/main
 cp "$SRC/LICENSE" "$OUT"/LICENSE.txt
